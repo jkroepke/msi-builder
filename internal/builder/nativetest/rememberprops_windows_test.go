@@ -3,12 +3,17 @@
 package nativetest_test
 
 import (
+	"context"
+	"fmt"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
+	"time"
 )
 
 // rememberPropsConfig is a package whose properties use remember: true.
@@ -185,7 +190,7 @@ func TestMsiexecRememberProperties(t *testing.T) { //nolint:paralleltest // msie
 			// An empty value on the command line leaves the property
 			// unset, so the remembered value comes back.
 			emptyLog := filepath.Join(dir, "empty.log")
-			msiexecQuiet(t, emptyLog, append([]string{"/fomus", pkg3, `FLAGS=""`}, tc.args...)...)
+			repairWithEmptyFlags(t, pkg3, emptyLog, tc.args)
 			checkRememberedProps(t, `repair with FLAGS=""`, readLog(emptyLog), want)
 
 			removeLog := filepath.Join(dir, "x.log")
@@ -254,5 +259,23 @@ func TestMsiexecRememberPropertiesOtherContext(t *testing.T) {
 	if props["PORT"] != "9182" {
 		t.Errorf("the per-user install took PORT=%q, want the default 9182\n%s", props["PORT"],
 			excerpt(readLog(log), "AppSearch", "SearchApply", "PORT_FOUND"))
+	}
+}
+
+// repairWithEmptyFlags repairs pkg with FLAGS="" on the command line. The
+// quotes must reach msiexec as written: os/exec would escape them, and
+// msiexec then set FLAGS to \"\" (SEARCH-11 probe run 46351821454).
+func repairWithEmptyFlags(t *testing.T, pkg, log string, args []string) {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Minute)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, "msiexec")
+	cmd.SysProcAttr = &syscall.SysProcAttr{CmdLine: fmt.Sprintf(`msiexec /i %s REINSTALL=ALL REINSTALLMODE=omus FLAGS="" %s /qn /norestart /l*v %s`,
+		syscall.EscapeArg(pkg), strings.Join(args, " "), syscall.EscapeArg(log))}
+
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("the repair with FLAGS=\"\" failed: %v\n%s\n%s", err, out, readLog(log))
 	}
 }
