@@ -507,9 +507,9 @@ func rememberPropertyOrigin(name string) string {
 	return "properties." + name + ".remember"
 }
 
-// rememberable reports whether properties.X.remember can add its component
+// canRemember reports whether properties.X.remember can add its component
 // and searches for name; the validator reports the other cases.
-func rememberable(cfg *Config, name string, prop *Property) bool {
+func canRemember(cfg *Config, name string, prop *Property) bool {
 	return prop != nil && prop.Remember && !prop.Hidden && IsPublicProperty(name) &&
 		name != cfg.InstallDir.ID && len(RememberPropertyPrefix+name) <= MaxIdentifierLength
 }
@@ -523,7 +523,7 @@ func rememberable(cfg *Config, name string, prop *Property) bool {
 func rememberProperties(cfg *Config, tree *dirTree) {
 	for _, name := range cfg.Properties.Names() {
 		prop := cfg.Properties[name]
-		if !rememberable(cfg, name, prop) || slices.ContainsFunc(prop.Search, func(s *Search) bool {
+		if !canRemember(cfg, name, prop) || slices.ContainsFunc(prop.Search, func(s *Search) bool {
 			return s != nil && s.remembered
 		}) {
 			continue

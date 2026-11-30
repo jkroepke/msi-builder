@@ -614,7 +614,7 @@ func (v *validator) rememberedComponents(cfg *Config) {
 		}
 
 		if name, ok := strings.CutPrefix(comp.ID, RememberPropertyPrefix); ok && comp.origin != rememberPropertyOrigin(name) &&
-			rememberable(cfg, name, cfg.Properties[name]) {
+			canRemember(cfg, name, cfg.Properties[name]) {
 			v.errorf(comp.Path(i)+".id", "%s is the component properties.%s.remember adds; rename this one", comp.ID, name)
 		}
 
@@ -634,7 +634,7 @@ func (v *validator) rememberedValue(cfg *Config, valuePath string, value *Regist
 	}
 
 	for _, prop := range cfg.Properties.Names() {
-		if strings.EqualFold(prop, value.Name) && rememberable(cfg, prop, cfg.Properties[prop]) {
+		if strings.EqualFold(prop, value.Name) && canRemember(cfg, prop, cfg.Properties[prop]) {
 			v.errorf(valuePath, "properties.%s.remember already writes the registry value %s below %s; remove this one",
 				prop, value.Name, RememberKey(cfg))
 		}
