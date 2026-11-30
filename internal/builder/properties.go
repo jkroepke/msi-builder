@@ -386,9 +386,14 @@ func (b *build) searchProperty(name string, prop *config.Property) {
 			after = "AppSearch"
 		}
 
+		cond := found + " AND NOT " + name
+		if extra := search.Condition(); extra != "" {
+			cond += " AND (" + extra + ")"
+		}
+
 		for _, seq := range []string{seqInstallExecute, seqInstallUI} {
 			b.standardAt(seq, "AppSearch")
-			b.schedule(seq, apply, found+" AND NOT "+name, "", after, 0)
+			b.schedule(seq, apply, cond, "", after, 0)
 		}
 
 		previous = apply

@@ -495,6 +495,7 @@ func (v *validator) directories(cfg *Config, known *refs) { //nolint:cyclop // a
 	}
 
 	v.rememberComponent(cfg, known)
+	v.rememberedComponentIDs(cfg)
 
 	if cfg.Product.ARP.InstallLocation != "" && known.dirs[cfg.Product.ARP.InstallLocation] == nil {
 		v.errorf("product.arp.installLocation", "directory %q is not defined", cfg.Product.ARP.InstallLocation)
@@ -599,6 +600,20 @@ func (v *validator) rememberIDs(cfg *Config) {
 	for i, comp := range cfg.Components {
 		if comp != nil && comp.ID == RememberComponentID && comp.origin != rememberOrigin {
 			v.errorf(comp.Path(i)+".id", "%s is the component installDir.remember adds; rename this one", comp.ID)
+		}
+	}
+}
+
+// rememberedComponentIDs rejects a component that takes the ID of one
+// that properties.X.remember adds.
+func (v *validator) rememberedComponentIDs(cfg *Config) {
+	for i, comp := range cfg.Components {
+		if comp == nil || comp.origin == rememberPropertyOrigin || !strings.HasPrefix(comp.ID, RememberPropertyPrefix) {
+			continue
+		}
+
+		if name := strings.TrimPrefix(comp.ID, RememberPropertyPrefix); rememberable(cfg, name, cfg.Properties[name]) {
+			v.errorf(comp.Path(i)+".id", "%s is the component properties.%s.remember adds; rename this one", comp.ID, name)
 		}
 	}
 }
@@ -2163,9 +2178,35 @@ func (v *validator) properties(cfg *Config) {
 			v.errorf(propPath+".secure", "only public (upper-case) properties can be secure")
 		}
 
+		if prop.Remember {
+			v.rememberedProperty(cfg, propPath, name, prop)
+		}
+
 		if prop.Search != nil {
 			v.propertySearches(cfg, propPath, name, prop.Search)
 		}
+	}
+}
+
+// rememberedProperty checks properties.X.remember: the property must be
+// public, so that the command line and AppSearch can set it, must not be
+// hidden, since the value would be stored in clear text, and must not be
+// the install dir, which installDir.remember keeps.
+func (v *validator) rememberedProperty(cfg *Config, propPath, name string, prop *Property) {
+	field := propPath + ".remember"
+
+	switch {
+	case !IsPublicProperty(name):
+		v.errorf(field, "only a public (upper-case) property can be remembered, so that a command-line value and "+
+			"the remembered one reach the execute sequence")
+	case prop.Hidden:
+		v.errorf(field, "a hidden property cannot be remembered: its value would be stored in the registry in clear text")
+	case name == cfg.InstallDir.ID:
+		v.errorf(field, "%s is the install dir; use installDir.remember, which only restores a folder that still exists", name)
+	case cfg.InstallDir.Remember && strings.EqualFold(name, RememberValueName):
+		v.errorf(field, "installDir.remember already writes the registry value %s; rename the property", RememberValueName)
+	case len(RememberPropertyPrefix+name) > MaxIdentifierLength:
+		v.errorf(field, "the name is too long for the component %s%s", RememberPropertyPrefix, name)
 	}
 }
 

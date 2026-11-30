@@ -1780,6 +1780,132 @@ components:
 	}
 }
 
+// TestRememberProperties checks properties.X.remember (SEARCH-11): a
+// component per property that writes [NAME] below the installDir.remember
+// key, a raw RegLocator search in front of the property's own searches, and
+// for a dual scope one search per root, applied only in its own context.
+func TestRememberProperties(t *testing.T) {
+	t.Parallel()
+
+	for name, tc := range map[string]struct {
+		pkg, installDir string
+		// regRoot is the Registry root of the component (2 HKLM, 1 HKCU,
+		// -1 HKMU), attrs its attributes.
+		regRoot, attrs int
+		// searches are the RegLocator root and type and the apply
+		// condition of each search, in order.
+		searches []rememberedSearch
+	}{
+		"perMachine": {
+			pkg: "{platform: x64}", regRoot: 2, attrs: 4 | 256,
+			searches: []rememberedSearch{{2, 18, "PORT_FOUND AND NOT PORT"}, {2, 18, "PORT_FOUND2 AND NOT PORT"}},
+		},
+		"32-bit folder": {
+			pkg: "{platform: x64}", installDir: "installDir: {parent: ProgramFilesFolder}\n", regRoot: 2, attrs: 4,
+			searches: []rememberedSearch{{2, 2, "PORT_FOUND AND NOT PORT"}, {2, 18, "PORT_FOUND2 AND NOT PORT"}},
+		},
+		"perUser": {
+			pkg: "{platform: x64, scope: perUser}", regRoot: 1, attrs: 4 | 256,
+			searches: []rememberedSearch{{1, 18, "PORT_FOUND AND NOT PORT"}, {2, 18, "PORT_FOUND2 AND NOT PORT"}},
+		},
+		"dual": {
+			pkg: "{platform: x64, scope: perMachineOrUser}", regRoot: -1, attrs: 4 | 256,
+			searches: []rememberedSearch{
+				{1, 18, "PORT_FOUND AND NOT PORT AND (NOT ALLUSERS)"},
+				{2, 18, "PORT_FOUND2 AND NOT PORT AND (ALLUSERS=1)"},
+				{2, 18, "PORT_FOUND3 AND NOT PORT"},
+			},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			src := `schema: msi-builder/v1
+product: {name: Hello, manufacturer: Example, version: 1.0.0, upgradeCode: 3f2504e0-4f89-41d3-9a0c-0305e82c3301}
+package: ` + tc.pkg + "\n" + tc.installDir + `properties:
+  PORT:
+    value: "9182"
+    remember: true
+    search: {registry: {root: HKLM, key: Software\Other, name: Port}}
+components:
+  - files: [{source: hello.exe}]
+`
+			database := buildRemembered(t, src)
+
+			isComp := func(r []any) bool { return r[0] == config.RememberPropertyPrefix+"PORT" }
+			if got := cell(t, database, "Component", "Attributes", isComp); got != tc.attrs {
+				t.Errorf("component attributes %v, want %d", got, tc.attrs)
+			}
+
+			isValue := func(r []any) bool { return r[5] == config.RememberPropertyPrefix+"PORT" }
+			for column, want := range map[string]any{"Root": tc.regRoot, "Key": `Software\Example\Hello`, "Name": "PORT", "Value": "[PORT]"} {
+				if got := cell(t, database, "Registry", column, isValue); got != want {
+					t.Errorf("Registry %s %v, want %v", column, got, want)
+				}
+			}
+
+			if got := cell(t, database, "FeatureComponents", "Feature_", func(r []any) bool { return r[1] == config.RememberPropertyPrefix+"PORT" }); got == nil {
+				t.Error("the component is in no feature")
+			}
+
+			for i, want := range tc.searches {
+				found := config.SearchFoundProperty("PORT", i)
+				signature := cell(t, database, "AppSearch", "Signature_", func(r []any) bool { return r[0] == found })
+				isSig := func(r []any) bool { return r[0] == signature }
+
+				if got := cell(t, database, "RegLocator", "Root", isSig); got != want.root {
+					t.Errorf("search %d root %v, want %d", i, got, want.root)
+				}
+
+				if got := cell(t, database, "RegLocator", "Type", isSig); got != want.typ {
+					t.Errorf("search %d type %v, want %d", i, got, want.typ)
+				}
+
+				apply := cell(t, database, "CustomAction", "Action", func(r []any) bool { return r[3] == "["+found+"]" })
+				for _, seq := range []string{"InstallExecuteSequence", "InstallUISequence"} {
+					if got := cell(t, database, seq, "Condition", func(r []any) bool { return r[0] == apply }); got != want.condition {
+						t.Errorf("%s: search %d condition %v, want %q", seq, i, got, want.condition)
+					}
+				}
+			}
+		})
+	}
+}
+
+// rememberedSearch is one search TestRememberProperties expects.
+type rememberedSearch struct {
+	root, typ int
+	condition string
+}
+
+// buildRemembered builds src with a hello.exe next to it and returns the
+// package's database.
+func buildRemembered(t *testing.T, src string) *msidb.Database {
+	t.Helper()
+
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "msi.yaml"), []byte(src), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	exe := testpe.Build(testpe.Options{FileVersion: "1.0.0.0", Languages: []int{1033}})
+	if err := os.WriteFile(filepath.Join(dir, "hello.exe"), exe, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Load(filepath.Join(dir, "msi.yaml"), config.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	database, err := msidb.Unmarshal(mustBuild(t, cfg).Package)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return database
+}
+
 // TestProductCodeFollowsWizardInputs checks that productCode: auto changes
 // with the content of the license, the translated license and the theme
 // pictures at an unchanged path: they change the installer as much as a

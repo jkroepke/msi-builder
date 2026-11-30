@@ -1156,6 +1156,33 @@ func TestValidate(t *testing.T) {
 			base + appComponent + "customActions:\n  - id: Set\n    setProperty: {name: A, value: b}\n    schedule: [{sequence: adminExecute, after: CostFinalize, when: install}]\n",
 			sevError, "customActions[0].schedule[0].when", "administrative",
 		},
+		// SEARCH-11: properties.X.remember.
+		"remember a private property": {
+			base + appComponent + "properties: {Port: {value: '1', remember: true}}\n",
+			sevError, "properties.Port.remember", "only a public",
+		},
+		"remember a hidden property": {
+			base + appComponent + "properties: {TOKEN: {hidden: true, remember: true}}\n",
+			sevError, "properties.TOKEN.remember", "clear text",
+		},
+		"remember the install dir": {
+			base + appComponent + "properties: {INSTALLDIR: {remember: true}}\n",
+			sevError, "properties.INSTALLDIR.remember", "use installDir.remember",
+		},
+		"remember the registry value of installDir.remember": {
+			strings.ReplaceAll(base, "INSTALLDIR", "APPDIR") + "installDir: {id: APPDIR, remember: true}\n" +
+				strings.ReplaceAll(appComponent, "INSTALLDIR", "APPDIR") + "properties: {INSTALLDIR: {remember: true}}\n",
+			sevError, "properties.INSTALLDIR.remember", "already writes the registry value InstallDir",
+		},
+		"remember an insecure property": {
+			base + appComponent + "properties: {PORT: {secure: false, remember: true}}\n",
+			sevError, "properties.PORT.secure", "must be secure",
+		},
+		"remember with a component of its id": {
+			base + "properties: {PORT: {remember: true}}\n" + appComponent +
+				"  - id: Remember_PORT\n    directory: INSTALLDIR\n    registry: [{root: HKLM, key: Software\\x, name: y, value: z}]\n",
+			sevError, "components[1].id", "properties.PORT.remember adds",
+		},
 		// SEARCH-03.
 		"remember with a component of the same id": {
 			strings.Replace(base, "        configurable: true\n", "        configurable: true\ninstallDir: {id: INSTALLDIR, remember: true}\n", 1) +

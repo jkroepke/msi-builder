@@ -254,6 +254,10 @@ type Property struct { //nolint:govet // field order is the YAML key order
 	// fallback when no search finds anything (SEARCH-04). The searches are
 	// tried in order and the first that finds something wins.
 	Search Searches `yaml:"search"`
+	// Remember writes the value to the registry and reads it back on the
+	// next install, repair or removal: the command line wins, then the
+	// remembered value, then the searches, then Value.
+	Remember bool `yaml:"remember,omitempty"`
 }
 
 // Searches are the searches of one property, in order. YAML takes one
@@ -267,6 +271,19 @@ type Search struct {
 	Directory *DirectorySearch `yaml:"directory"`
 	File      *FileSearch      `yaml:"file"`
 	Component *ComponentSearch `yaml:"component"`
+
+	// condition limits the action that applies the result; remembered
+	// marks a search that properties.X.remember added.
+	condition  string
+	remembered bool
+}
+
+// Condition returns the condition, besides the property still being empty,
+// under which the result of the search is applied: the install context
+// of a dual-scope package for a remembered value, "" for every other
+// search.
+func (s *Search) Condition() string {
+	return s.condition
 }
 
 // RegistrySearch reads a registry value through a RegLocator row.
