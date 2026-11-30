@@ -39,7 +39,9 @@ const rememberPropsKey = `Software\msi-builder tests\MsiBuilderRememberProps`
 
 // rememberPropsValues are the command-line values of the first install:
 // a plain value, a path, values that start with the Registry table's type
-// prefixes, and brackets, which the engine must not format again.
+// prefixes (written as a string, #abc failed the install with 1406), an
+// environment variable Windows knows and one it does not, and brackets,
+// which the engine must not format again.
 var rememberPropsValues = map[string]string{ //nolint:gochecknoglobals // test data
 	"PORT":     "9000",
 	"FLAGS":    `--config.file=C:\cfg\a.yml`,
@@ -154,22 +156,27 @@ func TestMsiexecRememberProperties(t *testing.T) { //nolint:paralleltest // msie
 			stored := rememberedProps(t, tc.root, tc.view)
 			t.Logf("SEARCH-11 %s: v1 stored %q in %s view %s", tc.name, stored, tc.root, tc.view)
 
+			// The value is an expandable string: the search returns it
+			// with the environment variables Windows knows expanded.
+			want := maps.Clone(rememberPropsValues)
+			want["HASHEXP"] = "#" + os.Getenv("SystemRoot")
+
 			repairLog := filepath.Join(dir, "repair.log")
 			msiexecQuiet(t, repairLog, append([]string{"/fomus", pkg1}, tc.args...)...)
-			checkRememberedProps(t, "repair", readLog(repairLog), rememberPropsValues)
+			checkRememberedProps(t, "repair", readLog(repairLog), want)
 
 			upgradeLog := filepath.Join(dir, "v2.log")
 			msiexecQuiet(t, upgradeLog, append([]string{"/i", pkg2}, tc.args...)...)
-			checkRememberedProps(t, "upgrade", readLog(upgradeLog), rememberPropsValues)
+			checkRememberedProps(t, "upgrade", readLog(upgradeLog), want)
 
-			want := maps.Clone(rememberPropsValues)
+			want = maps.Clone(want)
 			want["PORT"] = "9100"
 
 			newPortLog := filepath.Join(dir, "v3.log")
 			msiexecQuiet(t, newPortLog, append([]string{"/i", pkg3, "PORT=9100"}, tc.args...)...)
 			checkRememberedProps(t, "upgrade with PORT=9100", readLog(newPortLog), want)
 
-			if got := rememberedProps(t, tc.root, tc.view)["PORT"]; got != "REG_SZ 9100" {
+			if got := rememberedProps(t, tc.root, tc.view)["PORT"]; got != "REG_EXPAND_SZ 9100" {
 				t.Errorf("after the upgrade with PORT=9100 the registry holds %q", got)
 			}
 
