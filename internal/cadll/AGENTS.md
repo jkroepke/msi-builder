@@ -25,6 +25,8 @@ the root `AGENTS.md` first.
   `builderrun-x86.dll` files (x64 and arm64 match). When CI moves the
   `ca-dll` container to a new Ubuntu release, rebuild in that container and
   commit the DLLs and `SHA256SUMS` with the move (PR #236, 24.04 to 26.04).
+  `TestMsiexecRunActions` only installs x64 (arm64 on arm runners), so check
+  a rebuilt x86 DLL from a probe workflow that sets `archs` to x86 too.
 - The exported entry point is `BuilderRun` (`UINT __stdcall (MSIHANDLE)`).
   It was `GoMsiRun` before the rename to msi-builder. Never give it, or any
   other name of our own in a package, the prefix `Msi`: Microsoft
