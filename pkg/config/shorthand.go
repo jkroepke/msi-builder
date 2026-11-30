@@ -533,6 +533,10 @@ func rememberProperties(cfg *Config, tree *dirTree) {
 				Root:  RememberRoot(cfg),
 				Key:   RememberKey(cfg),
 				Name:  name,
+				// A string value would take the engine's type prefix from
+				// the formatted value: #abc failed the install with 1406
+				// (SEARCH-11). An expandable string never does.
+				Type:  "expandString",
 				Value: StringList{"[" + name + "]"},
 			}},
 			origin: rememberPropertyOrigin,

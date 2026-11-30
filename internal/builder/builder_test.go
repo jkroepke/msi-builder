@@ -1838,7 +1838,7 @@ components:
 			}
 
 			isValue := func(r []any) bool { return r[5] == config.RememberPropertyPrefix+"PORT" }
-			for column, want := range map[string]any{"Root": tc.regRoot, "Key": `Software\Example\Hello`, "Name": "PORT", "Value": "[PORT]"} {
+			for column, want := range map[string]any{"Root": tc.regRoot, "Key": `Software\Example\Hello`, "Name": "PORT", "Value": "#%[PORT]"} {
 				if got := cell(t, database, "Registry", column, isValue); got != want {
 					t.Errorf("Registry %s %v, want %v", column, got, want)
 				}

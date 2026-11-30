@@ -26,6 +26,7 @@ properties:
   BRACKET: { remember: true }
   HASHTEXT: { remember: true }
   HASHBIN: { remember: true }
+  PERCENT: { remember: true }
   UNSET: { remember: true }
 components:
   - files:
@@ -48,6 +49,7 @@ var rememberPropsValues = map[string]string{ //nolint:gochecknoglobals // test d
 	"BRACKET":  "a[b]c",
 	"HASHTEXT": "#abc",
 	"HASHBIN":  "#x1f",
+	"PERCENT":  "a%NOSUCHVAR_MSIB%b",
 }
 
 // rememberPropsCase is one variant of the package.
