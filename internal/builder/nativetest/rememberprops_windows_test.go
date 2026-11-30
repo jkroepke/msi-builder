@@ -24,6 +24,8 @@ properties:
   HASHEXP: { remember: true }
   HASHHASH: { remember: true }
   BRACKET: { remember: true }
+  HASHTEXT: { remember: true }
+  HASHBIN: { remember: true }
   UNSET: { remember: true }
 components:
   - files:
@@ -44,6 +46,8 @@ var rememberPropsValues = map[string]string{ //nolint:gochecknoglobals // test d
 	"HASHEXP":  "#%SystemRoot%",
 	"HASHHASH": "##x",
 	"BRACKET":  "a[b]c",
+	"HASHTEXT": "#abc",
+	"HASHBIN":  "#x1f",
 }
 
 // rememberPropsCase is one variant of the package.
