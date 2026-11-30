@@ -2278,7 +2278,7 @@ properties:
 
 The builder adds a component `Remember_<NAME>` per property, in every
 top-level feature and in the install dir's folder, whose key path is the
-`REG_SZ` value `<NAME>` = `[<NAME>]` below the key `installDir.remember`
+`REG_EXPAND_SZ` value `<NAME>` = `[<NAME>]` below the key `installDir.remember`
 uses: `Software\<manufacturer>\<name>` in HKLM, HKCU for `perUser`, HKMU for
 a dual scope. In front of the property's own searches it puts a `registry`
 search of `type: value` for that value, in the component's registry view (the
@@ -2295,6 +2295,14 @@ the one in effect when `AppSearch` runs: a wizard whose scope page switches
 the context keeps the value found for the context it opened in (expected,
 not tested). The wizard pages that show the property show the remembered
 value (expected, as UI-08 showed for the install dir; not tested).
+
+The engine reads the type prefix of a `Registry` value after formatting
+it, so a string value turned `#5` into a `REG_DWORD`, dropped the `#%` of
+`#%x`, and failed the install with 1406 and 1603 for `#abc` (SEARCH-11). Written as an expandable string (`#%[<NAME>]`), every
+value is stored as given, and the search returns it with the environment
+variables Windows knows expanded: `#%SystemRoot%` comes back as
+`#C:\Windows`, `%NOSUCHVAR%` stays (SEARCH-11). So only a value with a
+`%VAR%` of a defined variable changes after the first install.
 
 Because the engine cannot tell an empty command-line value from none, an
 empty value (`EXTRA_FLAGS=""`) does not clear a remembered one; the removal

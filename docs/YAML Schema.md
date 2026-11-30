@@ -621,7 +621,9 @@ components:
 version installs with 9090 too. A value on the command line always wins,
 so `PORT=9100` on an upgrade changes it. An empty value on the command line
 counts as not given, so it cannot clear a remembered value; uninstall to
-forget it. A `hidden` property, such as a password, cannot be remembered.
+forget it. A remembered value comes back with environment variables such
+as `%SystemRoot%` expanded. A `hidden` property, such as a password, cannot
+be remembered.
 
 ### Keep a configuration file on upgrade
 
