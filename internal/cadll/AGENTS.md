@@ -20,6 +20,10 @@ the root `AGENTS.md` first.
   the right binaries with `CLANG=clang-18 DLLTOOL=llvm-dlltool-18`. `go
   build` never runs generators, so building msi-builder still needs no C
   toolchain.
+- The CI container must stay `ubuntu:24.04`: the clang-18 package of Ubuntu
+  26.04 (18.1.8-20ubuntu8) builds a different `builderrun-x86.dll` (x64 and
+  arm64 stay identical), so the byte comparison fails. `renovate.json`
+  disables major `ubuntu` container updates for that reason (PR #236).
 - The exported entry point is `BuilderRun` (`UINT __stdcall (MSIHANDLE)`).
   It was `GoMsiRun` before the rename to msi-builder. Never give it, or any
   other name of our own in a package, the prefix `Msi`: Microsoft

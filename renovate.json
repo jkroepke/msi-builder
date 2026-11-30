@@ -25,6 +25,19 @@
         "major"
       ],
       "enabled": false
+    },
+    {
+      "description": "The custom action DLL job (ci.yaml ca-dll) must stay on Ubuntu 24.04: its committed DLLs are byte-identical only with the clang-18 build of that release, and the clang-18 package of 26.04 produces a different builderrun-x86.dll",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepNames": [
+        "ubuntu"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "enabled": false
     }
   ]
 }
