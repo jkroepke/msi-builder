@@ -15,15 +15,16 @@ the root `AGENTS.md` first.
   x86 entries carry the stdcall argument sizes. After a change to the source
   or the script: run `go generate ./internal/cadll/` (it runs `build.sh`,
   which also rewrites `SHA256SUMS`) and commit the DLLs and the sums. CI
-  rebuilds with clang 18 on Ubuntu 24.04 and fails when the committed DLLs
+  rebuilds with clang 18 on Ubuntu 26.04 and fails when the committed DLLs
   differ, so `build.sh` refuses any other clang major version; point it at
   the right binaries with `CLANG=clang-18 DLLTOOL=llvm-dlltool-18`. `go
   build` never runs generators, so building msi-builder still needs no C
   toolchain.
-- The CI container must stay `ubuntu:24.04`: the clang-18 package of Ubuntu
-  26.04 (18.1.8-20ubuntu8) builds a different `builderrun-x86.dll` (x64 and
-  arm64 stay identical), so the byte comparison fails. `renovate.json`
-  disables major `ubuntu` container updates for that reason (PR #236).
+- The bytes depend on the distribution's clang-18 package, not only on the
+  major version: Ubuntu 24.04's and 26.04's clang-18 build different
+  `builderrun-x86.dll` files (x64 and arm64 match). When CI moves the
+  `ca-dll` container to a new Ubuntu release, rebuild in that container and
+  commit the DLLs and `SHA256SUMS` with the move (PR #236, 24.04 to 26.04).
 - The exported entry point is `BuilderRun` (`UINT __stdcall (MSIHANDLE)`).
   It was `GoMsiRun` before the rename to msi-builder. Never give it, or any
   other name of our own in a package, the prefix `Msi`: Microsoft

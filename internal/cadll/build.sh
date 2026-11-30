@@ -17,7 +17,7 @@ want=18
 have=$("$CLANG" --version | sed -n '/^Apple /d; s/.*clang version \([0-9]*\).*/\1/p' | head -n 1)
 if [ "$have" != "$want" ]; then
   echo "build.sh: $CLANG is clang ${have:-?}, the committed DLLs need clang $want" >&2
-  echo "build.sh: set CLANG=clang-$want DLLTOOL=llvm-dlltool-$want, or build in ubuntu:24.04 as ci.yaml does" >&2
+  echo "build.sh: set CLANG=clang-$want DLLTOOL=llvm-dlltool-$want, or build in ubuntu:26.04 as ci.yaml does" >&2
   exit 1
 fi
 

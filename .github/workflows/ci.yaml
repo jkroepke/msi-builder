@@ -424,16 +424,15 @@ jobs:
           VALIDATE_YAML: true
 
   # The custom action DLL of run actions (internal/cadll) is committed; this
-  # rebuilds it with the pinned clang of Ubuntu 24.04 and fails when the
+  # rebuilds it with the pinned clang of Ubuntu 26.04 and fails when the
   # committed files differ, so every change to its source comes with a
-  # rebuild and SHA256SUMS stays true. The container stays on 24.04: the
-  # clang-18 of 26.04 builds a different x86 DLL (renovate.json pins it).
+  # rebuild and SHA256SUMS stays true.
   ca-dll:
     name: Custom action DLL
     needs: detect-changes
     if: needs.detect-changes.outputs.changed != '0'
     runs-on: ubuntu-26.04
-    container: ubuntu:24.04
+    container: ubuntu:26.04
     permissions:
       contents: read
     steps:

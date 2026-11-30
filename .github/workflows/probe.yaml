@@ -1,0 +1,27 @@
+name: Probe
+on:
+  push:
+    branches:
+      - renovate/github-actions
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-26.04
+    container: ubuntu:26.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: 'false'
+      - run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends clang-18 lld-18 llvm-18
+          CLANG=clang-18 DLLTOOL=llvm-dlltool-18 internal/cadll/build.sh
+          cat internal/cadll/SHA256SUMS
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: cadll
+          path: |
+            internal/cadll/*.dll
+            internal/cadll/SHA256SUMS
