@@ -119,6 +119,9 @@ msiexec /i hello.msi /qn LISTEN_PORT=9000
 
 A package does not remember the properties of an earlier install unless its
 documentation says so: pass the same properties again on every upgrade.
+A package that remembers a property keeps the value of the first install
+for upgrades, repairs and removals; a new value on the command line
+replaces it, but an empty one (`LISTEN_PORT=""`) does not clear it.
 
 ### For the current user or for all users
 

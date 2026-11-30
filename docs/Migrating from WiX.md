@@ -885,6 +885,25 @@ overwrites a value given on the command line. In msi-builder the command
 line wins, and the search result is used only when the property is still
 empty.
 
+The "remember property" pattern, a `RegistryValue` that writes `[PORT]` and a
+`RegistrySearch` that reads it back, often with extra `SetProperty` actions
+that save and restore a command-line value around `AppSearch`, is
+`remember: true` on the property. Because the command line already wins,
+no save and restore actions are needed:
+
+```yaml
+properties:
+  PORT:
+    value: "8080"
+    remember: true
+```
+
+msi-builder writes the value to `Software\<manufacturer>\<name>` in HKLM
+(HKCU per user) under the property's name. `convert` keeps the WiX registry
+value and search as they are; switch to `remember` only when the old key
+and value name do not matter, since the first upgrade from a WiX version
+then finds nothing to read back.
+
 A `Launch` whose condition is exactly `NOT <newer property>`, such as
 `NOT NEWERVERSIONDETECTED` next to a hand-made `Upgrade`, is the launch
 condition that `upgrade.downgrade: error` (the default) writes itself, so it

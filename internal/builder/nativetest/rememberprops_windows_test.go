@@ -13,7 +13,7 @@ import (
 
 // rememberPropsConfig is a package whose properties use remember: true.
 // ${SCOPE} and ${INSTALLDIR} choose the variant.
-const rememberPropsConfig = `schema: msi-builder/pkg1
+const rememberPropsConfig = `schema: msi-builder/v1
 product: { name: MsiBuilderRememberProps, manufacturer: msi-builder tests, version: {{ .VERSION | quote }}, upgradeCode: c3cfec2f-1a82-45ac-9367-742e21c23a9a }
 package: { platform: x64, scope: ${SCOPE} }
 ${INSTALLDIR}
@@ -146,7 +146,7 @@ func TestMsiexecRememberProperties(t *testing.T) { //nolint:paralleltest // msie
 			msiexecQuiet(t, filepath.Join(dir, "v1.log"), append(append([]string{"/i", pkg1}, propArgs(rememberPropsValues)...), tc.args...)...)
 
 			stored := rememberedProps(t, tc.root, tc.view)
-			t.Logf("SEARCH-11 %s: pkg1 stored %q in %s view %s", tc.name, stored, tc.root, tc.view)
+			t.Logf("SEARCH-11 %s: v1 stored %q in %s view %s", tc.name, stored, tc.root, tc.view)
 
 			repairLog := filepath.Join(dir, "repair.log")
 			msiexecQuiet(t, repairLog, append([]string{"/fomus", pkg1}, tc.args...)...)
