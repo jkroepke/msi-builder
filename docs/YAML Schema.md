@@ -623,8 +623,8 @@ so `PORT=9100` on an upgrade changes it. An empty value on the command line
 counts as not given, so it cannot clear a remembered value; uninstall to
 forget it. A remembered value comes back with environment variables such
 as `%SystemRoot%` expanded. A `hidden` property, such as a password, a
-folder, and the account or folder of a permission grant cannot be
-remembered, and neither can any property of a `perMachineOrUser` or
+folder, and the account or folder of a permission grant (except in a
+`perUser` package) cannot be remembered, and neither can any property of a `perMachineOrUser` or
 `perUserOrMachine` package with the wizard, whose scope page comes after
 the value is read.
 

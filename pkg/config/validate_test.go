@@ -1193,6 +1193,11 @@ func TestValidate(t *testing.T) {
 				"properties: {PORT: {remember: true, search: {registry: {root: HKXX, key: Software\\x, name: y}}}}\n",
 			sevError, "properties.PORT.search.registry.root", "",
 		},
+		"remember a grant's account": {
+			base + "properties: {ACCT: {remember: true}}\n" + appComponent +
+				"        permissions: {grant: [{account: '.\\[ACCT]', rights: read}]}\n",
+			sevError, "properties.ACCT.remember", "account of a permission grant",
+		},
 		"remember a folder": {
 			base + appComponent + "properties: {TARGETDIR: {remember: true}}\n",
 			sevError, "properties.TARGETDIR.remember", "registry.type: directory",

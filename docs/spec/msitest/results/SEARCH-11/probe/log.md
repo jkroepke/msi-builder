@@ -3,7 +3,9 @@
 - Runner: GitHub `windows-latest` (Windows Server 2025, x64), elevated, 2026-11-30
 - Probe runs 46348583794 and 46349079539 (values written as `REG_SZ`;
   the second added `#abc` and `#x1f`), 46349415860 (values written as
-  `REG_EXPAND_SZ`) and 46349764408 (the assertions, passed),
+  `REG_EXPAND_SZ`), 46349764408 (the assertions, passed), 46351821454
+  (`FLAGS=""` passed through os/exec, which escaped it to `\"\"`) and
+  46351982103 (with the removal and `FLAGS=""` as written, passed),
   `.github/workflows/probe.yaml`, deleted afterwards
 - Test: `TestMsiexecRememberProperties` and
   `TestMsiexecRememberPropertiesOtherContext` in
@@ -13,7 +15,8 @@ Each variant (perMachine x64, perMachine x64 with the install dir below
 `ProgramFilesFolder`, perUser, and `perMachineOrUser` per machine and per user)
 was installed as version 1 with the command-line values below, repaired
 (`REINSTALL=ALL REINSTALLMODE=omus`), upgraded to version 2 without values,
-upgraded to version 3 with `PORT=9100`, and removed. Each remembered property
+upgraded to version 3 with `PORT=9100`, repaired with `FLAGS=""` (the
+quotes passed to msiexec as written), and removed. Each remembered property
 is a component whose key path is the registry value `[NAME]` below
 `Software\msi-builder tests\MsiBuilderRememberProps`, read back by a raw
 `RegLocator` (`Type` 2, or 18 for the 64-bit view).
@@ -43,7 +46,13 @@ in the 32-bit view for the install dir below `ProgramFilesFolder` and the
 upgrade to version 2 and the upgrade to version 3 got every value back, with
 `%SystemRoot%` expanded (`#C:\Windows`) and the undefined variable left as it
 was. `PORT=9100` on the command line won and was stored (`REG_EXPAND_SZ
-9100`), `UNSET` stayed empty, and the removal deleted every value.
+9100`), `UNSET` stayed empty, the repair with `FLAGS=""` got the
+remembered `FLAGS` back, and the removal ran with every remembered value
+and deleted them all.
+
+Passed through os/exec, `FLAGS=""` reached msiexec as `"FLAGS=\"\""`, and
+the server's `FLAGS` was `\"\"`, which the repair then stored (run
+46351821454).
 
 ## Other context
 

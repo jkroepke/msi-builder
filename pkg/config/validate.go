@@ -2243,10 +2243,26 @@ func (v *validator) rememberedProperty(cfg *Config, propPath, name string, prop 
 		v.errorf(field, "installDir.remember already writes the registry value %s; rename the property", RememberValueName)
 	case len(RememberPropertyPrefix+name) > MaxIdentifierLength:
 		v.errorf(field, "the name is too long for the component %s%s", RememberPropertyPrefix, name)
+	default:
+		v.rememberedUse(cfg, field, name)
+	}
+}
+
+// rememberedUse refuses remember for a property whose use makes a stored
+// value unsafe: a folder, a grant's account, or any property of a package
+// whose scope page comes after the value is read.
+func (v *validator) rememberedUse(cfg *Config, field, name string) {
+	switch {
 	case isFolder(cfg, name):
 		v.errorf(field, "%s is a folder: a raw registry search would restore it even when it no longer exists, and a "+
 			"folder on a drive that is gone fails the install (SEARCH-07); write the folder to a registry value and "+
 			"search it with registry.type: directory", name)
+	case v.grantAccounts[name] && cfg.Package.Scope != ScopePerUser:
+		// The builder also refuses the folders and the properties that an
+		// action turns into a grant's account or folder.
+		v.errorf(field, "%s names the account of a permission grant, so it cannot be remembered: a value a standard "+
+			"user passes on a repair would be stored and granted on every later installation; pass it on the command "+
+			"line of each installation instead", name)
 	case scopePage(cfg):
 		v.errorf(field, "a perMachineOrUser or perUserOrMachine package with the wizard applies the remembered value "+
 			"before its scope page, so the value of the context the package opened in would be kept after the user "+

@@ -32,6 +32,10 @@ func (v *validator) grants(field string, perm *Permissions, kind string) {
 
 	for i, grant := range perm.Grant {
 		v.grant(fmt.Sprintf("%s.grant[%d]", field, i), grant, kind)
+
+		if grant != nil {
+			v.grantAccount(grant.Account)
+		}
 	}
 }
 
@@ -79,5 +83,40 @@ func (v *validator) movableGrants(cfg *Config, known *refs, compPath string, com
 		v.warnf(compPath+".folderPermissions.grant", "%s can be pointed at any folder at install time (a public id, configurable, or set "+
 			"by an action, a property or a dialog field), and an inheriting grant then reaches every file below that folder and stays "+
 			"after removal; grant on a folder with private ids below a fixed standard folder, or set inherit: false", movable)
+	}
+}
+
+// grantAccount records the properties a grant's account names, which
+// properties.X.remember refuses.
+func (v *validator) grantAccount(account string) {
+	for _, name := range bracketRefs(account) {
+		if v.grantAccounts == nil {
+			v.grantAccounts = make(map[string]bool)
+		}
+
+		v.grantAccounts[name] = true
+	}
+}
+
+// bracketRefs returns the property names text references as [NAME].
+func bracketRefs(text string) []string {
+	var names []string
+
+	for {
+		start := strings.IndexByte(text, '[')
+		if start < 0 {
+			return names
+		}
+
+		end := strings.IndexByte(text[start:], ']')
+		if end < 0 {
+			return names
+		}
+
+		if name := text[start+1 : start+end]; IsIdentifier(name) {
+			names = append(names, name)
+		}
+
+		text = text[start+end+1:]
 	}
 }
