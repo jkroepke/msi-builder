@@ -2117,6 +2117,7 @@ properties:
 | `secure` | `true` for public names, except, in per-machine and dual packages, those a permission grant's account or folder comes from | Listed in `SecureCustomProperties` |
 | `hidden` | `false` | Listed in `MsiHiddenProperties` |
 | `search` | none | Fills the property from the registry, a folder, a file or an installed component; one search or a list, see below |
+| `remember` | `false` | Writes the value to the registry and reads it back on later installs, repairs and removals, see below |
 
 Public names have no lower-case letter. `secure: true` on a private name is
 an error. The request properties (`ADDLOCAL`, `REMOVE`, `REINSTALL`, …) and
@@ -2264,6 +2265,70 @@ The `<NAME>_FOUND` properties cannot be defined in `properties`, and
 `installDir.remember` already searches the install dir. Searches of `.ini`
 files (`IniLocator`) and of all fixed drives are not offered; the
 specification's "Decisions not adopted" says why.
+
+**Remember.** `remember: true` keeps a value across major upgrades, and
+gives it to a repair or removal started without the first install's
+command line, such as one from Programs and Features:
+
+```yaml
+properties:
+  LISTEN_PORT: { value: "9182", remember: true }
+  EXTRA_FLAGS: { remember: true }
+```
+
+The builder adds a component `Remember_<NAME>` per property, in every
+top-level feature and in the install dir's folder, whose key path is the
+`REG_EXPAND_SZ` value `<NAME>` = `[<NAME>]` below the key `installDir.remember`
+uses: `Software\<manufacturer>\<name>` in HKLM, HKCU for `perUser`, HKMU for
+a dual scope. In front of the property's own searches it puts a `registry`
+search of `type: value` for that value, in the component's registry view (the
+64-bit one in a 64-bit package, the 32-bit one when the install dir is below
+a 32-bit folder). So the precedence of the searches applies: the command
+line, then the remembered value, then the other searches, then `value`.
+The remembered search fills `<NAME>_REMEMBERED` through the signature
+`Remember_<NAME>`, and `Restore_<NAME>` applies it before `SearchApply_<NAME>`
+(`<NAME>_REMEMBERED2`, `Remember2_<NAME>` and `Restore2_<NAME>` for the HKLM
+search of a dual scope); the property's own searches keep their names
+`<NAME>_FOUND`, `SearchApply_<NAME>`, … with or without `remember`.
+`AppSearch` runs in every install, so an upgrade, a repair and a removal all
+got the remembered value, and a later version writes what it ran with
+(SEARCH-11).
+A dual scope writes the value with HKMU and searches both roots, since
+`RegLocator` has no HKMU: the HKCU result is applied under `NOT ALLUSERS`
+and the HKLM result under `ALLUSERS=1`, so an install in one context does
+not take the value the other context remembered (SEARCH-11: a per-user
+install next to a per-machine one, silent; the other direction was not
+tested). The context is the one in effect when `AppSearch` runs, which is
+before the wizard's scope page, so a dual package with the wizard is an
+error: choosing the other context on the page would keep the value of the
+context the package opened in and store it in the other one.
+`installDir.remember` sets the folder again after the page; a property has
+no such step. The wizard pages that show the property show the remembered
+value (expected, as UI-08 showed for the install dir; not tested).
+
+The engine reads the type prefix of a `Registry` value after formatting
+it, so a string value turned `#5` into a `REG_DWORD`, dropped the `#%` of
+`#%x`, and failed the install with 1406 and 1603 for `#abc` (SEARCH-11). Written as an expandable string (`#%[<NAME>]`), every
+value is stored as given, and the search returns it with the environment
+variables Windows knows expanded: `#%SystemRoot%` comes back as
+`#C:\Windows`, `%NOSUCHVAR%` stays (SEARCH-11). So only a value with a
+`%VAR%` of a defined variable changes after the first install.
+
+An empty command-line value leaves the property unset, so an empty value
+(`EXTRA_FLAGS=""`) does not clear a remembered one (SEARCH-11, a repair);
+the removal deletes the value with its component. A remembered property
+must be public and secure, as every searched property. These are errors:
+`hidden`, since the value would be stored in clear text; a folder (the
+install dir, which `installDir.remember` keeps, a standard folder or one of
+`directories`), since a raw search restores a folder that no longer exists
+and a missing drive fails the install (SEARCH-07), so write the folder to a
+registry value of your own and search it with `registry.type: directory`;
+the account or folder of a permission grant, since a standard user's
+repair value would be stored and granted again on every later install
+(section 17.7 of the specification); with `installDir.remember`, a property
+named like its value `InstallDir`; a dual package with the wizard (above);
+a component ID `Remember_<NAME>` of your own; and a registry value of your
+own with the same key and name, which would belong to two components.
 
 ### 4.8 `launchConditions`
 

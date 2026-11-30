@@ -97,6 +97,7 @@ func expandShorthands(cfg *Config) { //nolint:cyclop // one pass in a fixed orde
 	}
 
 	rememberInstallDir(cfg, tree)
+	rememberProperties(cfg, tree)
 	referenceFeatureComponents(cfg)
 	defaultFeature(cfg)
 	serviceArguments(cfg)
@@ -451,7 +452,7 @@ func RememberKey(cfg *Config) string {
 func RememberRoot(cfg *Config) string {
 	switch {
 	case cfg.Package.Scope == ScopePerUser:
-		return "HKCU"
+		return rootHKCU
 	case cfg.Package.Scope.Dual():
 		return rootHKMU
 	default:
@@ -494,6 +495,90 @@ func rememberInstallDir(cfg *Config, tree *dirTree) {
 	for _, feature := range cfg.Features {
 		feature.Components = append(feature.Components, ComponentRef(RememberComponentID))
 	}
+}
+
+// RememberPropertyPrefix starts the id of the component that remembers a
+// property for properties.X.remember; the property name follows.
+const RememberPropertyPrefix = "Remember_"
+
+// rememberPropertyOrigin is the origin of the component that
+// properties.<name>.remember adds, the path its errors point at.
+func rememberPropertyOrigin(name string) string {
+	return "properties." + name + ".remember"
+}
+
+// canRemember reports whether properties.X.remember can add its component
+// and searches for name; the validator reports the other cases.
+func canRemember(cfg *Config, name string, prop *Property) bool {
+	return prop != nil && prop.Remember && !prop.Hidden && IsPublicProperty(name) &&
+		name != cfg.InstallDir.ID && len(RememberPropertyPrefix+name) <= MaxIdentifierLength
+}
+
+// rememberProperties adds, for each property with remember: true, a
+// component that writes its value to the registry value of its name below
+// the key installDir.remember uses, and puts the component into every
+// top-level feature. In front of the property's own searches it puts the
+// search that reads the value back: one per root for a dual scope, applied
+// only in its own install context, since RegLocator has no HKMU.
+func rememberProperties(cfg *Config, tree *dirTree) {
+	for _, name := range cfg.Properties.Names() {
+		prop := cfg.Properties[name]
+		if !canRemember(cfg, name, prop) || slices.ContainsFunc(prop.Search, func(s *Search) bool {
+			return s != nil && s.remembered
+		}) {
+			continue
+		}
+
+		comp := &Component{
+			ID:        RememberPropertyPrefix + name,
+			Directory: tree.resolve(""),
+			Registry: []*RegistryValue{{
+				Root: RememberRoot(cfg),
+				Key:  RememberKey(cfg),
+				Name: name,
+				// A string value would take the engine's type prefix from
+				// the formatted value: #abc failed the install with 1406
+				// (SEARCH-11). An expandable string never does.
+				Type:  "expandString",
+				Value: StringList{"[" + name + "]"},
+			}},
+			origin: rememberPropertyOrigin(name),
+		}
+
+		// In a 32-bit folder it is a 32-bit component (ICE80), and the
+		// search reads the same registry view.
+		if cfg.Package.Platform.Is64Bit() && folders32[tree.topFolder(comp.Directory)] {
+			comp.Bitness = "32"
+		}
+
+		cfg.Components = append(cfg.Components, comp)
+
+		for _, feature := range cfg.Features {
+			feature.Components = append(feature.Components, ComponentRef(comp.ID))
+		}
+
+		prop.Search = append(rememberedSearches(cfg, name, comp.Bitness), prop.Search...)
+	}
+}
+
+// rememberedSearches returns the searches that read back the value
+// rememberProperties writes for name, in the registry view bitness.
+func rememberedSearches(cfg *Config, name, bitness string) Searches {
+	search := func(root, condition string) *Search {
+		return &Search{
+			Registry:   &RegistrySearch{Root: root, Key: RememberKey(cfg), Name: name, Bitness: bitness},
+			condition:  condition,
+			remembered: true,
+		}
+	}
+
+	if !cfg.Package.Scope.Dual() {
+		return Searches{search(RememberRoot(cfg), "")}
+	}
+
+	// The values the engine leaves in ALLUSERS per user and per machine
+	// (INST-02), as for installDir.remember.
+	return Searches{search(rootHKCU, "NOT ALLUSERS"), search(rootHKLM, "ALLUSERS=1")}
 }
 
 // defaultFeature puts every component into one feature when the file

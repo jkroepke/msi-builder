@@ -69,8 +69,10 @@ func (ds Diagnostics) Warnings() Diagnostics {
 }
 
 type validator struct {
-	scope Scope
-	diags Diagnostics
+	// grantAccounts holds the properties that grant accounts name.
+	grantAccounts map[string]bool
+	scope         Scope
+	diags         Diagnostics
 }
 
 // perUserPackage names the package in an ICE105 finding: a per-user

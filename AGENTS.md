@@ -29,6 +29,14 @@ versioning after 1.0.
   [`internal/folderglob`](internal/folderglob) via doublestar, which
   `wixconvert` shares), and `builder.Build` calls it between two validation
   passes. A folder source's `guids` pin the codes of single files.
+  `properties.X.remember` is a shorthand too (`rememberProperties`): it adds
+  a `Remember_<NAME>` component and prepends registry searches to the
+  property's `search`, marked `remembered` so a second pass adds nothing;
+  a dual scope's two searches carry an unexported context condition that
+  the builder reads through `Search.Condition` and ANDs into the apply.
+  Name and point at searches only through `SearchNames` and `SearchPath`:
+  they number remembered and own searches apart (`Restore_`/`SearchApply_`),
+  so the user's `<NAME>_FOUND` and `search[n]` do not move with remember.
   Replaced components stay in `Config.folders`, so the second pass still
   reports problems at their YAML path.
   Every file is a Go `text/template` (`template.go`, `Render`, also behind

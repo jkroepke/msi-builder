@@ -28,6 +28,63 @@ func SearchFoundProperty(name string, index int) string {
 	return strings.TrimPrefix(suffix, "_") + "_" + strings.ToUpper(hex.EncodeToString(sum[:16]))
 }
 
+// SearchNames returns the public property that AppSearch fills for the
+// search at index i of a property's searches, and the prefixes of the
+// names of its Signature row and of the type-51 action that applies it.
+// The property's own searches are numbered among themselves:
+// <NAME>_FOUND, Search_ and SearchApply_ for the first, with 2, 3, … after
+// the stem for later ones. A search that properties.X.remember added is
+// <NAME>_REMEMBERED, Remember_ and Restore_ (<NAME>_REMEMBERED2,
+// Remember2_ and Restore2_ for the second root of a dual scope), so the
+// names of the own searches do not move with remember.
+func SearchNames(name string, searches Searches, i int) (string, string, string) {
+	remembered, number := searchSlot(searches, i)
+	suffix := numberSuffix(number)
+
+	if !remembered {
+		return SearchFoundProperty(name, number), "Search" + suffix + "_", "SearchApply" + suffix + "_"
+	}
+
+	found := name + "_REMEMBERED" + suffix
+
+	if len(found) > MaxIdentifierLength {
+		sum := sha256.Sum256([]byte(name))
+		found = "REMEMBERED" + suffix + "_" + strings.ToUpper(hex.EncodeToString(sum[:16]))
+	}
+
+	return found, "Remember" + suffix + "_", "Restore" + suffix + "_"
+}
+
+// searchSlot reports whether the search at index i was added by
+// properties.X.remember, and its number among the searches of its kind,
+// from 0.
+func searchSlot(searches Searches, i int) (bool, int) {
+	remembered := searches[i] != nil && searches[i].remembered
+	number := 0
+
+	for _, other := range searches[:i] {
+		if (other != nil && other.remembered) == remembered {
+			number++
+		}
+	}
+
+	return remembered, number
+}
+
+// numberSuffix is "" for the first item of a kind and "2", "3", … after.
+func numberSuffix(n int) string {
+	if n == 0 {
+		return ""
+	}
+
+	return strconv.Itoa(n + 1)
+}
+
+// Remembered reports whether properties.X.remember added the search.
+func (s *Search) Remembered() bool {
+	return s.remembered
+}
+
 // Search kinds.
 const (
 	searchKindRegistry  = "registry"
@@ -185,12 +242,9 @@ func (v *validator) propertySearches(cfg *Config, propPath, name string, searche
 	}
 
 	for i, search := range searches {
-		itemPath := searchPath
-		if len(searches) > 1 {
-			itemPath = fmt.Sprintf("%s[%d]", searchPath, i)
-		}
+		itemPath := SearchPath(propPath, searches, i)
 
-		if found := SearchFoundProperty(name, i); cfg.Properties[found] != nil {
+		if found, _, _ := SearchNames(name, searches, i); cfg.Properties[found] != nil {
 			v.errorf(itemPath, "%s holds the search result; it cannot also be defined in properties", found)
 		}
 
@@ -202,6 +256,31 @@ func (v *validator) propertySearches(cfg *Config, propPath, name string, searche
 
 		v.search(cfg, itemPath, search, 0)
 	}
+}
+
+// SearchPath returns the YAML path of the search at index i of the
+// property at propPath: properties.X.remember for a search remember added,
+// and properties.X.search, with the index among the property's own
+// searches when it has several, for the others.
+func SearchPath(propPath string, searches Searches, i int) string {
+	remembered, number := searchSlot(searches, i)
+	if remembered {
+		return propPath + ".remember"
+	}
+
+	own := 0
+
+	for _, search := range searches {
+		if search == nil || !search.remembered {
+			own++
+		}
+	}
+
+	if own > 1 {
+		return fmt.Sprintf("%s.search[%d]", propPath, number)
+	}
+
+	return propPath + ".search"
 }
 
 // searchedProperty checks that a property can be searched.

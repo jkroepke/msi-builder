@@ -358,27 +358,17 @@ func (b *build) searchProperty(name string, prop *config.Property) {
 	var previous string
 
 	for i, search := range prop.Search {
-		suffix := ""
-		if i > 0 {
-			suffix = strconv.Itoa(i + 1)
-		}
-
-		signature := searchName("Search"+suffix+"_", name)
-		found := config.SearchFoundProperty(name, i)
+		found, signaturePrefix, applyPrefix := config.SearchNames(name, prop.Search, i)
+		signature := searchName(signaturePrefix, name)
 
 		if prop.Hidden {
 			b.hidden[found] = true
 		}
 
-		itemPath := "properties." + name + ".search"
-		if len(prop.Search) > 1 {
-			itemPath += "[" + strconv.Itoa(i) + "]"
-		}
-
-		b.locate(itemPath, signature, search, false)
+		b.locate(config.SearchPath("properties."+name, prop.Search, i), signature, search, false)
 		b.table("AppSearch").Add(found, signature)
 
-		apply := searchName("SearchApply"+suffix+"_", name)
+		apply := searchName(applyPrefix, name)
 		b.addAction(&actionInfo{name: apply, typ: caSetProperty, source: name, target: "[" + found + "]"})
 
 		after := previous
@@ -386,9 +376,14 @@ func (b *build) searchProperty(name string, prop *config.Property) {
 			after = "AppSearch"
 		}
 
+		cond := found + " AND NOT " + name
+		if extra := search.Condition(); extra != "" {
+			cond += " AND (" + extra + ")"
+		}
+
 		for _, seq := range []string{seqInstallExecute, seqInstallUI} {
 			b.standardAt(seq, "AppSearch")
-			b.schedule(seq, apply, found+" AND NOT "+name, "", after, 0)
+			b.schedule(seq, apply, cond, "", after, 0)
 		}
 
 		previous = apply

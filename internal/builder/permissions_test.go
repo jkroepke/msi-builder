@@ -579,3 +579,40 @@ customActions:
 		t.Errorf("err %v, diagnostics %s", err, res.Diagnostics)
 	}
 }
+
+// TestGrantPropertyRemembered checks that a property a grant's account
+// comes from cannot be remembered (SEARCH-11): its stored value would be
+// granted on every later installation.
+func TestGrantPropertyRemembered(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	exe := testpe.Build(testpe.Options{FileVersion: "1.0.0.0", Languages: []int{1033}})
+
+	if err := os.WriteFile(filepath.Join(dir, "hello.exe"), exe, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	cfg, err := config.Parse([]byte(`schema: msi-builder/v1
+product: { name: Hello, manufacturer: Example, version: 1.0.0, upgradeCode: 3f2504e0-4f89-41d3-9a0c-0305e82c3301 }
+package: { platform: x64 }
+properties:
+  SVC_ACCOUNT: { remember: true }
+components:
+  - files:
+      - source: hello.exe
+        permissions: { grant: [{ account: '[SVC_ACCOUNT]', rights: read }] }
+`), config.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg.BaseDir = dir
+
+	res, err := builder.Build(cfg, builder.Options{BuildTime: buildTime})
+	if err == nil || !slices.ContainsFunc(res.Diagnostics, func(d config.Diagnostic) bool {
+		return d.Path == "properties.SVC_ACCOUNT.remember" && strings.Contains(d.Message, "cannot be remembered")
+	}) {
+		t.Errorf("err %v, diagnostics %v", err, res.Diagnostics)
+	}
+}

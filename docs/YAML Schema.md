@@ -593,6 +593,41 @@ buttons, checkboxes and radio buttons. Quote a text that starts with `&`,
 `[`, `{` or `<`. msiexec shows the language that matches the user's regional
 format, and `msiexec /i hello.msi ProductLanguage=1031` picks one.
 
+### Keep settings on upgrade
+
+A property given on the command line is used for that run only: an
+upgrade, and a repair or removal from Programs and Features, does not know
+it again. `remember: true` stores the value in the registry and reads it
+back on every later run, so the settings of the first install stay
+without passing them again:
+
+```yaml
+properties:
+  PORT:
+    value: "8080"           # the default when nothing is remembered
+    remember: true
+  EXTRA_FLAGS:
+    remember: true
+
+components:
+  - files:
+      - source: hello.exe
+    services:
+      - name: Hello
+        arguments: --port [PORT] [EXTRA_FLAGS]
+```
+
+`msiexec /i hello.msi PORT=9090` installs with port 9090, and the next
+version installs with 9090 too. A value on the command line always wins,
+so `PORT=9100` on an upgrade changes it. An empty value on the command line
+counts as not given, so it cannot clear a remembered value; uninstall to
+forget it. A remembered value comes back with environment variables such
+as `%SystemRoot%` expanded. A `hidden` property, such as a password, a
+folder, and the account or folder of a permission grant (except in a
+`perUser` package) cannot be remembered, and neither can any property of a `perMachineOrUser` or
+`perUserOrMachine` package with the wizard, whose scope page comes after
+the value is read.
+
 ### Keep a configuration file on upgrade
 
 A user's changes to a configuration file survive upgrades with `preserve`.
@@ -917,6 +952,7 @@ The keys used most inside them:
 | `package.compression` | `lzx` | `mszip` gives larger packages, `none` stores the files |
 | `installDir.name` | product name | `/` makes nested folders |
 | `installDir.remember` | `false` | Keep a custom folder on upgrade |
+| `properties.<NAME>.remember` | `false` | Keep a command-line value on upgrade, repair and removal |
 | `components[].directory` | the install folder | A subfolder or a standard folder |
 | `components[].files[].source` | required | A file, or a folder ending in `/` |
 | `components[].files[].name` | the source's name | The installed name |

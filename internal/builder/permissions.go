@@ -293,6 +293,17 @@ func (b *build) unsecureGrantProperties() {
 // status it had for the wizard or as a configurable directory gets a
 // warning that a standard user's value no longer arrives.
 func (b *build) unsecureGrantProperty(name string, wizard bool) {
+	// A remembered value would come back from the registry on every
+	// repair and upgrade, a standard user's repair value among them, and
+	// its search keeps the property secure.
+	if prop := b.cfg.Properties[name]; prop != nil && prop.Remember {
+		b.errorf("properties."+name+".remember", "%s names the account or folder of a permission grant, so it cannot be "+
+			"remembered: a value a standard user passes on a repair would be stored and granted on every later "+
+			"installation; pass it on the command line of each installation instead", name)
+
+		return
+	}
+
 	if field := b.secureOptIn(name); field != "" {
 		if !wizard {
 			b.warnf("properties."+name+field, "%s names the account or folder of a permission grant and is secure (secure: true, "+

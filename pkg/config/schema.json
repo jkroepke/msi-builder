@@ -4315,6 +4315,11 @@
                   }
                 }
               ]
+            },
+            "remember": {
+              "description": "Writes the value to the registry and reads it back on the next install, repair, upgrade or removal. A command-line value wins, then the remembered value, then search, then value. Not for hidden properties.",
+              "$ref": "#/$defs/bool",
+              "default": false
             }
           },
           "additionalProperties": false

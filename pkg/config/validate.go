@@ -495,6 +495,7 @@ func (v *validator) directories(cfg *Config, known *refs) { //nolint:cyclop // a
 	}
 
 	v.rememberComponent(cfg, known)
+	v.rememberedComponents(cfg)
 
 	if cfg.Product.ARP.InstallLocation != "" && known.dirs[cfg.Product.ARP.InstallLocation] == nil {
 		v.errorf("product.arp.installLocation", "directory %q is not defined", cfg.Product.ARP.InstallLocation)
@@ -601,6 +602,56 @@ func (v *validator) rememberIDs(cfg *Config) {
 			v.errorf(comp.Path(i)+".id", "%s is the component installDir.remember adds; rename this one", comp.ID)
 		}
 	}
+}
+
+// rememberedComponents rejects a component that takes the ID of one that
+// properties.X.remember adds, or writes the registry value it writes: both
+// components would get the same ComponentId.
+func (v *validator) rememberedComponents(cfg *Config) {
+	for i, comp := range cfg.Components {
+		if comp == nil {
+			continue
+		}
+
+		if name, ok := strings.CutPrefix(comp.ID, RememberPropertyPrefix); ok && comp.origin != rememberPropertyOrigin(name) &&
+			canRemember(cfg, name, cfg.Properties[name]) {
+			v.errorf(comp.Path(i)+".id", "%s is the component properties.%s.remember adds; rename this one", comp.ID, name)
+		}
+
+		for index, value := range comp.Registry {
+			if value != nil && comp.origin != rememberPropertyOrigin(value.Name) {
+				v.rememberedValue(cfg, fmt.Sprintf("%s.registry[%d]", comp.Path(i), index), value)
+			}
+		}
+	}
+}
+
+// rememberedValue rejects a registry value of the user's that a remembered
+// property writes.
+func (v *validator) rememberedValue(cfg *Config, valuePath string, value *RegistryValue) {
+	if !strings.EqualFold(value.Key, RememberKey(cfg)) || !sameRoot(value.Root, RememberRoot(cfg)) {
+		return
+	}
+
+	for _, prop := range cfg.Properties.Names() {
+		if strings.EqualFold(prop, value.Name) && canRemember(cfg, prop, cfg.Properties[prop]) {
+			v.errorf(valuePath, "properties.%s.remember already writes the registry value %s below %s; remove this one",
+				prop, value.Name, RememberKey(cfg))
+		}
+	}
+}
+
+// sameRoot reports whether two registry roots can name the same hive:
+// HKMU is HKLM per machine and HKCU per user.
+func sameRoot(first, second string) bool {
+	first, second = strings.ToUpper(first), strings.ToUpper(second)
+	if first == second {
+		return true
+	}
+
+	machineOrUser := func(root string) bool { return root == rootHKLM || root == rootHKCU }
+
+	return first == rootHKMU && machineOrUser(second) || second == rootHKMU && machineOrUser(first)
 }
 
 // standardChildren returns the children of top-level nodes and of standard
@@ -2163,10 +2214,66 @@ func (v *validator) properties(cfg *Config) {
 			v.errorf(propPath+".secure", "only public (upper-case) properties can be secure")
 		}
 
+		if prop.Remember {
+			v.rememberedProperty(cfg, propPath, name, prop)
+		}
+
 		if prop.Search != nil {
 			v.propertySearches(cfg, propPath, name, prop.Search)
 		}
 	}
+}
+
+// rememberedProperty checks properties.X.remember: the property must be
+// public, so that the command line and AppSearch can set it, must not be
+// hidden, since the value would be stored in clear text, and must not be
+// the install dir, which installDir.remember keeps.
+func (v *validator) rememberedProperty(cfg *Config, propPath, name string, prop *Property) {
+	field := propPath + ".remember"
+
+	switch {
+	case !IsPublicProperty(name):
+		v.errorf(field, "only a public (upper-case) property can be remembered, so that a command-line value and "+
+			"the remembered one reach the execute sequence")
+	case prop.Hidden:
+		v.errorf(field, "a hidden property cannot be remembered: its value would be stored in the registry in clear text")
+	case name == cfg.InstallDir.ID:
+		v.errorf(field, "%s is the install dir; use installDir.remember, which only restores a folder that still exists", name)
+	case cfg.InstallDir.Remember && strings.EqualFold(name, RememberValueName):
+		v.errorf(field, "installDir.remember already writes the registry value %s; rename the property", RememberValueName)
+	case len(RememberPropertyPrefix+name) > MaxIdentifierLength:
+		v.errorf(field, "the name is too long for the component %s%s", RememberPropertyPrefix, name)
+	default:
+		v.rememberedUse(cfg, field, name)
+	}
+}
+
+// rememberedUse refuses remember for a property whose use makes a stored
+// value unsafe: a folder, a grant's account, or any property of a package
+// whose scope page comes after the value is read.
+func (v *validator) rememberedUse(cfg *Config, field, name string) {
+	switch {
+	case isFolder(cfg, name):
+		v.errorf(field, "%s is a folder: a raw registry search would restore it even when it no longer exists, and a "+
+			"folder on a drive that is gone fails the install (SEARCH-07); write the folder to a registry value and "+
+			"search it with registry.type: directory", name)
+	case v.grantAccounts[name] && cfg.Package.Scope != ScopePerUser:
+		// The builder also refuses the folders and the properties that an
+		// action turns into a grant's account or folder.
+		v.errorf(field, "%s names the account of a permission grant, so it cannot be remembered: a value a standard "+
+			"user passes on a repair would be stored and granted on every later installation; pass it on the command "+
+			"line of each installation instead", name)
+	case scopePage(cfg):
+		v.errorf(field, "a perMachineOrUser or perUserOrMachine package with the wizard applies the remembered value "+
+			"before its scope page, so the value of the context the package opened in would be kept after the user "+
+			"picks the other one; leave remember out, or the wizard (ui.enabled: false)")
+	}
+}
+
+// isFolder reports whether name is a directory: a standard folder,
+// TARGETDIR or one of directories.
+func isFolder(cfg *Config, name string) bool {
+	return standardFolders[name] || findDirectory(cfg.Directories, name) != nil
 }
 
 // launchConditions checks the launch conditions. The condition is the
@@ -2637,9 +2744,9 @@ func hasCustomAction(cfg *Config, id string) bool {
 }
 
 // hasSearchAction reports whether action names an action generated for a
-// property search (SearchApply_<NAME>, SearchApply2_<NAME>, …,
-// SearchDefault_<NAME>), so a custom action can run after a search result
-// is applied.
+// property search (Restore_<NAME>, SearchApply_<NAME>, SearchApply2_<NAME>,
+// …, SearchDefault_<NAME>), so a custom action can run after a search
+// result is applied.
 func hasSearchAction(cfg *Config, action string) bool {
 	for name, prop := range cfg.Properties {
 		if prop == nil || len(prop.Search) == 0 {
@@ -2647,12 +2754,7 @@ func hasSearchAction(cfg *Config, action string) bool {
 		}
 
 		for i := range prop.Search {
-			suffix := ""
-			if i > 0 {
-				suffix = strconv.Itoa(i + 1)
-			}
-
-			if action == searchActionName("SearchApply"+suffix+"_", name) {
+			if _, _, apply := SearchNames(name, prop.Search, i); action == searchActionName(apply, name) {
 				return true
 			}
 		}
@@ -3186,10 +3288,11 @@ func machineRegistry(cfg *Config, comp *Component) bool {
 	})
 }
 
-// rootHKLM and rootHKMU are the machine and the context-dependent registry
-// roots.
+// rootHKLM, rootHKCU and rootHKMU are the machine, the user and the
+// context-dependent registry roots.
 const (
 	rootHKLM = "HKLM"
+	rootHKCU = "HKCU"
 	rootHKMU = "HKMU"
 	// envMachine is the scope of a system environment variable, envUser
 	// of a user one, and envAuto of one that follows a dual package's
