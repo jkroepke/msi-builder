@@ -899,7 +899,9 @@ properties:
 ```
 
 msi-builder writes the value to `Software\<manufacturer>\<name>` in HKLM
-(HKCU per user) under the property's name. `convert` keeps the WiX registry
+(HKCU per user, HKMU for a dual scope) under the property's name, in the
+64-bit registry view of a 64-bit package, or the 32-bit view when the
+install dir is below a 32-bit folder such as `ProgramFilesFolder`. `convert` keeps the WiX registry
 value and search as they are; switch to `remember` only when the old key
 and value name do not matter, since the first upgrade from a WiX version
 then finds nothing to read back.

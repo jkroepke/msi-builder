@@ -2285,15 +2285,25 @@ search of `type: value` for that value, in the component's registry view (the
 64-bit one in a 64-bit package, the 32-bit one when the install dir is below
 a 32-bit folder). So the precedence of the searches applies: the command
 line, then the remembered value, then the other searches, then `value`.
+The remembered search fills `<NAME>_REMEMBERED` through the signature
+`Remember_<NAME>`, and `Restore_<NAME>` applies it before `SearchApply_<NAME>`
+(`<NAME>_REMEMBERED2`, `Remember2_<NAME>` and `Restore2_<NAME>` for the HKLM
+search of a dual scope); the property's own searches keep their names
+`<NAME>_FOUND`, `SearchApply_<NAME>`, … with or without `remember`.
 `AppSearch` runs in every install, so an upgrade, a repair and a removal all
-get the remembered value, and a later version writes what it ran with.
+got the remembered value, and a later version writes what it ran with
+(SEARCH-11).
 A dual scope writes the value with HKMU and searches both roots, since
 `RegLocator` has no HKMU: the HKCU result is applied under `NOT ALLUSERS`
 and the HKLM result under `ALLUSERS=1`, so an install in one context does
-not take the value the other context remembered (SEARCH-11). The context is
-the one in effect when `AppSearch` runs: a wizard whose scope page switches
-the context keeps the value found for the context it opened in (expected,
-not tested). The wizard pages that show the property show the remembered
+not take the value the other context remembered (SEARCH-11: a per-user
+install next to a per-machine one, silent; the other direction was not
+tested). The context is the one in effect when `AppSearch` runs, which is
+before the wizard's scope page, so a dual package with the wizard is an
+error: choosing the other context on the page would keep the value of the
+context the package opened in and store it in the other one.
+`installDir.remember` sets the folder again after the page; a property has
+no such step. The wizard pages that show the property show the remembered
 value (expected, as UI-08 showed for the install dir; not tested).
 
 The engine reads the type prefix of a `Registry` value after formatting
@@ -2304,15 +2314,21 @@ variables Windows knows expanded: `#%SystemRoot%` comes back as
 `#C:\Windows`, `%NOSUCHVAR%` stays (SEARCH-11). So only a value with a
 `%VAR%` of a defined variable changes after the first install.
 
-Because the engine cannot tell an empty command-line value from none, an
-empty value (`EXTRA_FLAGS=""`) does not clear a remembered one; the removal
-deletes the value with its component. A remembered property must be public
-and secure, as every searched property. `hidden` is an error, since the
-value would be stored in clear text, and so is the install dir, which
-`installDir.remember` keeps with a folder search, and with
-`installDir.remember` a property named like its value `InstallDir`. The
-component IDs `Remember_<NAME>` are taken, and a registry value of your own
-with the same root, key and name would belong to two components.
+An empty command-line value leaves the property unset, so an empty value
+(`EXTRA_FLAGS=""`) does not clear a remembered one (SEARCH-11, a repair);
+the removal deletes the value with its component. A remembered property
+must be public and secure, as every searched property. These are errors:
+`hidden`, since the value would be stored in clear text; a folder (the
+install dir, which `installDir.remember` keeps, a standard folder or one of
+`directories`), since a raw search restores a folder that no longer exists
+and a missing drive fails the install (SEARCH-07), so write the folder to a
+registry value of your own and search it with `registry.type: directory`;
+the account or folder of a permission grant, since a standard user's
+repair value would be stored and granted again on every later install
+(section 17.7 of the specification); with `installDir.remember`, a property
+named like its value `InstallDir`; a dual package with the wizard (above);
+a component ID `Remember_<NAME>` of your own; and a registry value of your
+own with the same key and name, which would belong to two components.
 
 ### 4.8 `launchConditions`
 

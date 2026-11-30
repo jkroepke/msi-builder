@@ -452,7 +452,7 @@ func RememberKey(cfg *Config) string {
 func RememberRoot(cfg *Config) string {
 	switch {
 	case cfg.Package.Scope == ScopePerUser:
-		return "HKCU"
+		return rootHKCU
 	case cfg.Package.Scope.Dual():
 		return rootHKMU
 	default:
@@ -501,8 +501,11 @@ func rememberInstallDir(cfg *Config, tree *dirTree) {
 // property for properties.X.remember; the property name follows.
 const RememberPropertyPrefix = "Remember_"
 
-// rememberPropertyOrigin marks the components properties.X.remember adds.
-const rememberPropertyOrigin = "properties.remember"
+// rememberPropertyOrigin is the origin of the component that
+// properties.<name>.remember adds, the path its errors point at.
+func rememberPropertyOrigin(name string) string {
+	return "properties." + name + ".remember"
+}
 
 // rememberable reports whether properties.X.remember can add its component
 // and searches for name; the validator reports the other cases.
@@ -539,7 +542,7 @@ func rememberProperties(cfg *Config, tree *dirTree) {
 				Type:  "expandString",
 				Value: StringList{"[" + name + "]"},
 			}},
-			origin: rememberPropertyOrigin,
+			origin: rememberPropertyOrigin(name),
 		}
 
 		// In a 32-bit folder it is a 32-bit component (ICE80), and the
@@ -575,7 +578,7 @@ func rememberedSearches(cfg *Config, name, bitness string) Searches {
 
 	// The values the engine leaves in ALLUSERS per user and per machine
 	// (INST-02), as for installDir.remember.
-	return Searches{search("HKCU", "NOT ALLUSERS"), search(rootHKLM, "ALLUSERS=1")}
+	return Searches{search(rootHKCU, "NOT ALLUSERS"), search(rootHKLM, "ALLUSERS=1")}
 }
 
 // defaultFeature puts every component into one feature when the file

@@ -133,9 +133,11 @@ func propArgs(values map[string]string) []string {
 
 // TestMsiexecRememberProperties installs version 1 of each variant with
 // command-line values, repairs it, upgrades to version 2 without them,
-// upgrades to version 3 with a new port, and removes it (SEARCH-11): the
-// package keeps every value through the repair and the upgrade, the
-// command line still wins, and the removal deletes the values.
+// upgrades to version 3 with a new port, repairs it with an empty FLAGS,
+// and removes it (SEARCH-11): the package keeps every value through the
+// repairs, the upgrades and the removal, the command line still wins, an
+// empty command-line value does not clear one, and the removal deletes the
+// values.
 func TestMsiexecRememberProperties(t *testing.T) { //nolint:paralleltest // msiexec runs one installation at a time
 	if testing.Short() {
 		t.Skip("installing needs msiexec time and elevation")
@@ -180,7 +182,15 @@ func TestMsiexecRememberProperties(t *testing.T) { //nolint:paralleltest // msie
 				t.Errorf("after the upgrade with PORT=9100 the registry holds %q", got)
 			}
 
-			msiexecQuiet(t, filepath.Join(dir, "x.log"), append([]string{"/x", pkg3}, tc.args...)...)
+			// An empty value on the command line leaves the property
+			// unset, so the remembered value comes back.
+			emptyLog := filepath.Join(dir, "empty.log")
+			msiexecQuiet(t, emptyLog, append([]string{"/fomus", pkg3, `FLAGS=""`}, tc.args...)...)
+			checkRememberedProps(t, `repair with FLAGS=""`, readLog(emptyLog), want)
+
+			removeLog := filepath.Join(dir, "x.log")
+			msiexecQuiet(t, removeLog, append([]string{"/x", pkg3}, tc.args...)...)
+			checkRememberedProps(t, "removal", readLog(removeLog), want)
 
 			if left := rememberedProps(t, tc.root, tc.view); len(left) > 0 {
 				t.Errorf("the removal left %q", left)

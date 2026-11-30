@@ -1798,22 +1798,31 @@ func TestRememberProperties(t *testing.T) {
 	}{
 		"perMachine": {
 			pkg: "{platform: x64}", regRoot: 2, attrs: 4 | 256,
-			searches: []rememberedSearch{{2, 18, "PORT_FOUND AND NOT PORT"}, {2, 18, "PORT_FOUND2 AND NOT PORT"}},
+			searches: []rememberedSearch{
+				{"PORT_REMEMBERED", "Restore_PORT", 2, 18, "PORT_REMEMBERED AND NOT PORT"},
+				{"PORT_FOUND", "SearchApply_PORT", 2, 18, "PORT_FOUND AND NOT PORT"},
+			},
 		},
 		"32-bit folder": {
 			pkg: "{platform: x64}", installDir: "installDir: {parent: ProgramFilesFolder}\n", regRoot: 2, attrs: 4,
-			searches: []rememberedSearch{{2, 2, "PORT_FOUND AND NOT PORT"}, {2, 18, "PORT_FOUND2 AND NOT PORT"}},
+			searches: []rememberedSearch{
+				{"PORT_REMEMBERED", "Restore_PORT", 2, 2, "PORT_REMEMBERED AND NOT PORT"},
+				{"PORT_FOUND", "SearchApply_PORT", 2, 18, "PORT_FOUND AND NOT PORT"},
+			},
 		},
 		"perUser": {
 			pkg: "{platform: x64, scope: perUser}", regRoot: 1, attrs: 4 | 256,
-			searches: []rememberedSearch{{1, 18, "PORT_FOUND AND NOT PORT"}, {2, 18, "PORT_FOUND2 AND NOT PORT"}},
+			searches: []rememberedSearch{
+				{"PORT_REMEMBERED", "Restore_PORT", 1, 18, "PORT_REMEMBERED AND NOT PORT"},
+				{"PORT_FOUND", "SearchApply_PORT", 2, 18, "PORT_FOUND AND NOT PORT"},
+			},
 		},
 		"dual": {
 			pkg: "{platform: x64, scope: perMachineOrUser}", regRoot: -1, attrs: 4 | 256,
 			searches: []rememberedSearch{
-				{1, 18, "PORT_FOUND AND NOT PORT AND (NOT ALLUSERS)"},
-				{2, 18, "PORT_FOUND2 AND NOT PORT AND (ALLUSERS=1)"},
-				{2, 18, "PORT_FOUND3 AND NOT PORT"},
+				{"PORT_REMEMBERED", "Restore_PORT", 1, 18, "PORT_REMEMBERED AND NOT PORT AND (NOT ALLUSERS)"},
+				{"PORT_REMEMBERED2", "Restore2_PORT", 2, 18, "PORT_REMEMBERED2 AND NOT PORT AND (ALLUSERS=1)"},
+				{"PORT_FOUND", "SearchApply_PORT", 2, 18, "PORT_FOUND AND NOT PORT"},
 			},
 		},
 	} {
@@ -1849,8 +1858,11 @@ components:
 			}
 
 			for i, want := range tc.searches {
-				found := config.SearchFoundProperty("PORT", i)
-				signature := cell(t, database, "AppSearch", "Signature_", func(r []any) bool { return r[0] == found })
+				signature := cell(t, database, "AppSearch", "Signature_", func(r []any) bool { return r[0] == want.found })
+				if signature == nil {
+					t.Errorf("search %d: no AppSearch row for %s", i, want.found)
+				}
+
 				isSig := func(r []any) bool { return r[0] == signature }
 
 				if got := cell(t, database, "RegLocator", "Root", isSig); got != want.root {
@@ -1861,9 +1873,12 @@ components:
 					t.Errorf("search %d type %v, want %d", i, got, want.typ)
 				}
 
-				apply := cell(t, database, "CustomAction", "Action", func(r []any) bool { return r[3] == "["+found+"]" })
+				if got := cell(t, database, "CustomAction", "Target", func(r []any) bool { return r[0] == want.apply }); got != "["+want.found+"]" {
+					t.Errorf("search %d: %s target %v, want [%s]", i, want.apply, got, want.found)
+				}
+
 				for _, seq := range []string{"InstallExecuteSequence", "InstallUISequence"} {
-					if got := cell(t, database, seq, "Condition", func(r []any) bool { return r[0] == apply }); got != want.condition {
+					if got := cell(t, database, seq, "Condition", func(r []any) bool { return r[0] == want.apply }); got != want.condition {
 						t.Errorf("%s: search %d condition %v, want %q", seq, i, got, want.condition)
 					}
 				}
@@ -1874,8 +1889,10 @@ components:
 
 // rememberedSearch is one search TestRememberProperties expects.
 type rememberedSearch struct {
-	root, typ int
-	condition string
+	// found is the AppSearch property, apply the action that applies it.
+	found, apply string
+	root, typ    int
+	condition    string
 }
 
 // buildRemembered builds src with a hello.exe next to it and returns the

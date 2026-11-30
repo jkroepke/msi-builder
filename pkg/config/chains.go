@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"strconv"
 	"strings"
 
 	"github.com/jkroepke/msi-builder/internal/sequence"
@@ -78,7 +77,12 @@ func (c *chains) add(anchor, note string, names ...string) {
 func (c *chains) searches(cfg *Config) {
 	for _, name := range cfg.Properties.Names() {
 		if prop := cfg.Properties[name]; prop != nil && len(prop.Search) > 0 {
-			c.add(actAppSearch, "properties."+name+".search", searchActions(name, prop)...)
+			anchor := actAppSearch
+
+			for _, action := range searchActions(name, prop) {
+				c.add(anchor, action.note, action.name)
+				anchor = action.name
+			}
 		}
 	}
 
@@ -149,27 +153,29 @@ func (c *chains) scopePage(cfg *Config) {
 	c.add(actAppSearch, "the scope page of package.scope "+string(cfg.Package.Scope), page...)
 }
 
+// searchAction is an action that applies a property search, and the YAML
+// path it comes from.
+type searchAction struct{ name, note string }
+
 // searchActions returns the actions that apply the searches of a searched
-// property, in order: SearchApply_<NAME>, SearchApply2_<NAME> and so on,
+// property, in order (Restore_<NAME> for a search properties.X.remember
+// added, SearchApply_<NAME>, SearchApply2_<NAME> and so on for its own),
 // then SearchDefault_<NAME> when it has a value. A name too long for the
 // CustomAction table gets the builder's generated one.
-func searchActions(name string, prop *Property) []string {
-	names := make([]string, 0, len(prop.Search)+1)
+func searchActions(name string, prop *Property) []searchAction {
+	actions := make([]searchAction, 0, len(prop.Search)+1)
+	propPath := "properties." + name
 
 	for i := range prop.Search {
-		suffix := ""
-		if i > 0 {
-			suffix = strconv.Itoa(i + 1)
-		}
-
-		names = append(names, builderSearchName("SearchApply"+suffix+"_", name))
+		_, _, apply := SearchNames(name, prop.Search, i)
+		actions = append(actions, searchAction{builderSearchName(apply, name), SearchPath(propPath, prop.Search, i)})
 	}
 
 	if prop.Value != "" {
-		names = append(names, builderSearchName("SearchDefault_", name))
+		actions = append(actions, searchAction{builderSearchName("SearchDefault_", name), propPath + ".search"})
 	}
 
-	return names
+	return actions
 }
 
 // anchoredInUI reports whether a custom action is placed before or after
