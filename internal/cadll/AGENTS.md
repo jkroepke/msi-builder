@@ -2,7 +2,7 @@
 
 The custom action DLL of `run` actions, permission grants, `close` and
 `restartResources`. Read
-the root `AGENTS.md` first.
+[`CONTRIBUTING.md`](../../CONTRIBUTING.md) and the root `AGENTS.md` first.
 
 - `src/builderrun.c` is the whole DLL: freestanding C11, no C runtime, no SDK
   header. Every Win32 and MSI prototype it uses is declared in the file from

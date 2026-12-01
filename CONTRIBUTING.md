@@ -71,9 +71,9 @@ GOTOOLCHAIN=go1.27.3 go run github.com/golangci/golangci-lint/v2/cmd/golangci-li
 go test ./... -shuffle=on -race
 ```
 
-`-race` needs cgo and a C compiler for the test binary only. Without one,
-run `go test ./... -shuffle=on` and say so in the pull request; CI runs the
-race detector.
+On Linux and Windows, `-race` needs cgo and a C compiler for the test binary
+only. Without one, run `go test ./... -shuffle=on` and say so in the pull
+request; CI runs the race detector.
 
 golangci-lint must be built with the Go version from `go.mod`. A release binary
 built with an older Go refuses to lint this module.
