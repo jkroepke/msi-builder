@@ -3,7 +3,7 @@
 Contributions are welcome through GitHub pull requests.
 
 These guidelines apply to everyone, whether a change is written by hand or with
-the help of AI tools. AI agents read the same rules through
+the help of AI tools. AI agents are pointed here by
 [`AGENTS.md`](AGENTS.md), which adds a source map of the repository and notes
 on testing and debugging that help humans as well.
 
@@ -47,8 +47,8 @@ msi-builder is a clean-room implementation under the
 
 - Write code from [`docs/spec`](docs/spec) and from Microsoft's documentation.
   Never read, copy or port code from other MSI tools or installer engines, in
-  particular projects under the LGPL (this includes the WiX toolset, Wine and
-  msitools). Do not cite or link their sources in code or documentation.
+  particular projects under the LGPL or other licenses incompatible with the
+  Apache License 2.0 (this includes the WiX toolset, Wine and msitools). Do not cite or link their sources in code or documentation.
 - Microsoft's documentation is not assumed correct. A statement that
   `MSISPEC-RESULTS.md` has not verified on Windows is a hypothesis: mark it as
   unverified in the spec, or verify it with the `msitest` harness, before the
