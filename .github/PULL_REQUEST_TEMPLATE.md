@@ -22,3 +22,4 @@ Complete these before marking the PR as `ready to review`:
 - [ ] The PR has one of the labels `💥 breaking-change`, `✨ enhancement`, `🐞 bug`, `📖 docs`, `🛠️ dependencies` or `chore`
 - [ ] The PR body has a summary to reflect any significant (and particularly user-facing) changes introduced by this PR
 - [ ] `golangci-lint run` and `go test ./...` pass locally
+- [ ] Any AI assistance is disclosed in the PR body (see "AI Guidance" in `CONTRIBUTING.md`)

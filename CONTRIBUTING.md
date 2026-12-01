@@ -43,9 +43,7 @@ in `go.mod`.
 ### Clean-room Rules
 
 msi-builder is a clean-room implementation under the
-[Apache License 2.0](LICENSE). Never copy or port code from other MSI tools,
-in particular from projects under the LGPL or other licenses incompatible
-with it.
+[Apache License 2.0](LICENSE).
 
 - Write code from [`docs/spec`](docs/spec) and from Microsoft's documentation.
   Never read, copy or port code from other MSI tools or installer engines, in
@@ -73,6 +71,10 @@ GOTOOLCHAIN=go1.27.3 go run github.com/golangci/golangci-lint/v2/cmd/golangci-li
 go test ./... -shuffle=on -race
 ```
 
+`-race` needs cgo and a C compiler for the test binary only. Without one,
+run `go test ./... -shuffle=on` and say so in the pull request; CI runs the
+race detector.
+
 golangci-lint must be built with the Go version from `go.mod`. A release binary
 built with an older Go refuses to lint this module.
 
@@ -83,9 +85,8 @@ built with an older Go refuses to lint this module.
   cyclomatic complexity 10 (`cyclop`), unwrapped errors from other packages
   (`wrapcheck`), blank-line rules (`wsl_v5`), missing `t.Parallel()`
   (`paralleltest`) and method order (`funcorder`).
-- After changing a command, flag or help text of the CLI, regenerate the
-  [command-line reference](docs/cli/msi-builder.md) with
-  `go generate ./cmd/msi-builder`; `go test` fails while it is out of date.
+- After changing the CLI, regenerate its reference as described under
+  [Command Line](#command-line).
 - Changes that affect the generated packages need a Windows run. Use the
   `msitest` harness or the native tests on a Windows machine; state in the
   pull request which checks ran and which could not. The harness lives in
@@ -250,8 +251,9 @@ Documentation lives in [`docs`](docs) and is published to the
 4. Open a pull request with the template in
    [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md) and
    explain the change, its reason, and how you tested it. Cite relevant files
-   or lines, and report which checks ran, including the Windows run, and which
-   could not run and why.
+   or lines, report which checks ran, including the Windows run, and which
+   could not run and why, and disclose any AI assistance (see
+   [AI Guidance](#ai-guidance)).
 
 ### Pull Request Conventions
 
@@ -310,12 +312,10 @@ Delete `probe.yaml` before marking the pull request ready for review: the
 never reaches `main`. GitHub only offers `workflow_dispatch` for workflows on
 the default branch, so rerun a probe with a new push or with "Re-run jobs" on
 its run. Every msiexec call of a probe passes `/norestart` and
-`REBOOT=ReallySuppress`; the test helpers add both. A `/f` repair did not
-pass `REBOOT` to the install server, so `/norestart` does not stop it from
-restarting: one returned 1641 and restarted the machine, which probably lost
-the hosted runner and its job log (PROP-04). Run a repair as
-`/i <package> REINSTALL=ALL REINSTALLMODE=<modes>` with
-`REBOOT=ReallySuppress` instead, as `repairArgs` does.
+`REBOOT=ReallySuppress`; the test helpers add both. Never run a `/f` repair
+directly: it can restart the runner (PROP-04). Run repairs through the test
+helpers, which rewrite them as `/i` with `REINSTALL` (`repairArgs`); the
+[testing notes](AGENTS.md#testing-and-debugging-notes) explain why.
 
 ### AI Guidance
 

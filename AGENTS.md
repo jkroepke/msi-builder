@@ -1,21 +1,23 @@
 # Agent instructions
 
-msi-builder builds Windows Installer (MSI) packages from a YAML file. Humans
-and agents follow the same rules. Read [`CONTRIBUTING.md`](CONTRIBUTING.md)
-before making any change and follow it, in particular:
+Humans and agents follow the same rules. Read
+[`CONTRIBUTING.md`](CONTRIBUTING.md) before making any change and follow all
+of it, in particular:
 
 - [Project Rules](CONTRIBUTING.md#project-rules) and the
   [Clean-room Rules](CONTRIBUTING.md#clean-room-rules)
 - [Required Checks](CONTRIBUTING.md#required-checks)
-- [Implementation Rules](CONTRIBUTING.md#implementation-rules)
+- [Implementation Rules](CONTRIBUTING.md#implementation-rules),
+  [Command Line](CONTRIBUTING.md#command-line) and
+  [Documentation](CONTRIBUTING.md#documentation)
 - [Pull Request Conventions](CONTRIBUTING.md#pull-request-conventions) and
   [CI Probes](CONTRIBUTING.md#ci-probes)
 - [AI Guidance](CONTRIBUTING.md#ai-guidance)
 
-This file holds the source map and the testing and debugging notes. Also read
-any `AGENTS.md` in the area you edit.
+This file holds agent-specific notes, the source map and the testing and
+debugging notes. Also read any `AGENTS.md` in the area you edit.
 
-## Agent-specific Notes
+## Agent-specific notes
 
 - Ask the user for clarification only when the intended behavior or
   compatibility impact cannot be inferred from the request, the
@@ -23,8 +25,6 @@ any `AGENTS.md` in the area you edit.
 - When a change establishes a useful implementation detail or debugging
   technique, record it here or in a scoped `AGENTS.md` next to the code. A
   new rule that applies to every contributor goes into `CONTRIBUTING.md`.
-- Disclose AI use in the pull request description, as the
-  [AI Guidance](CONTRIBUTING.md#ai-guidance) asks.
 
 ## Project and source map
 
