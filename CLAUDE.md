@@ -1,8 +1,9 @@
 # Claude Code guidance
 
-Read [`AGENTS.md`](AGENTS.md) for this repository's agent instructions, source
-map, clean-room rules, development workflow and pull request requirements.
-Follow [`CONTRIBUTING.md`](CONTRIBUTING.md) for all changes.
+Humans and agents follow the same rules: read
+[`CONTRIBUTING.md`](CONTRIBUTING.md) before making any change and follow it.
+[`AGENTS.md`](AGENTS.md) adds agent-specific notes, the source map and the
+testing and debugging notes.
 
 Also read any `AGENTS.md` in the directories you work on, and update the
 relevant `AGENTS.md` when a change establishes a useful implementation detail

@@ -41,7 +41,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: 'false'
 
-      # A probe workflow belongs to its draft pull request only (AGENTS.md);
+      # A probe workflow belongs to its draft pull request only (CONTRIBUTING.md);
       # delete it before marking the pull request ready for review.
       - name: Check for a probe workflow
         run: |
