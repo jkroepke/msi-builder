@@ -372,7 +372,7 @@ jobs:
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           # renovate: github=golangci/golangci-lint
-          version: v2.15.0
+          version: v2.16.0
           # Build golangci-lint with the Go version from go.mod. Release binaries
           # are built with an older Go and refuse to lint a newer go.mod.
           install-mode: goinstall
